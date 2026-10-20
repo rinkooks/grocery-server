@@ -178,7 +178,9 @@ export async function loginUserController(request, response) {
          success:true,
          data:{
             accessToken,
-            refreshToken
+            refreshToken,
+            userEmail:user?.email,
+            userName:user?.name         
          }
        })
 
@@ -304,7 +306,7 @@ export async function verifyForgotPasswordController(request, response) {
 
     await user.save();
 
-     return response.status(400).json({
+     return response.status(200).json({
          message: "Verified OTP successfully",
          error: false,
          success: true
@@ -382,10 +384,16 @@ export async function resendOtpController(request, response) {
         })
     }
     const verifyCode = Math.floor(100000 + Math.random() * 900000).toString()
+    
+    user.otp = verifyCode;
+    user.otpExpires = Date.now() + 600000;   
 
-    user = new UserModel({       
-        otp:verifyCode,
-        otpExpires: Date.now() + 600000
+    // send verification email function
+    await sendEmailFun({
+       sendTo: user.email,
+       subject:"Verify email from nopcommerce",
+       text:`Your verification code is ${verifyCode}`,
+       html:verificationEmail(user?.name, verifyCode)
     })
 
     await user.save();
