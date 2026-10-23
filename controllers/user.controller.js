@@ -201,8 +201,8 @@ export async function logoutController(request, response) {
        secure:true,
        sameSite:"None"
     }
-    response.clearCookie('accessToken', cookiesOption);
-    response.clearCookie('refresToken', cookiesOption);
+    response.clearCookie("accessToken", cookiesOption);
+    response.clearCookie("refreshToken", cookiesOption);
 
     const removeRefreshToken = await UserModel.findByIdAndUpdate(userId, {
         refresh:""
@@ -403,4 +403,88 @@ export async function resendOtpController(request, response) {
         error:false,
         message:"OTP Send successfully! Please verify your email"      
     })
+}
+
+export async function authWithGoogle(request, response) {
+   const { name, email, password, avatar, mobile, role } = request.body;
+   
+   try {
+    const existUser = await UserModel.findOne({email:email});
+    if(!existUser){
+      const user =  await UserModel.create({
+         name:name,
+         mobile:mobile,
+         email:email,
+         password:"null",
+         avatar:avatar,
+         role:role,
+         verify_Email:true,
+         signUpWithGoogle:true
+      })
+
+      await user.save();   
+
+    const accessToken = await generateAccessToken(user?._id);
+    const refreshToken = await generateRefreshToken(user?._id);
+
+    await UserModel.findByIdAndUpdate(user?._id,{
+        last_login_date: new Date()
+    })
+
+    const cookiesOption={
+        httpOnly:true,
+        secure:true,
+        sameSite:"None"
+    }
+    response.cookie('accessToken', accessToken, cookiesOption);
+    response.cookie('refreshToken', refreshToken, cookiesOption);
+
+    return response.json({
+        message:"Login successfully",
+        error:false,
+        success:true,
+        data:{
+        accessToken,
+        refreshToken,
+        userEmail:user?.email,
+        userName:user?.name         
+        }
+    })
+
+    }else{
+     const accessToken = await generateAccessToken(existUser?._id);
+     const refreshToken = await generateRefreshToken(existUser?._id); 
+     
+     await UserModel.findByIdAndUpdate(existUser?._id,{
+        last_login_date: new Date()
+    })
+
+    const cookiesOption={
+        httpOnly:true,
+        secure:true,
+        sameSite:"None"
+    }
+    response.cookie('accessToken', accessToken, cookiesOption);
+    response.cookie('refreshToken', refreshToken, cookiesOption);
+
+    return response.json({
+        message:"Login successfully",
+        error:false,
+        success:true,
+        data:{
+        accessToken,
+        refreshToken,
+        userEmail:existUser?.email,
+        userName:existUser?.name         
+        }
+    })
+    }
+    
+   } catch (error) {
+     return response.status(500).json({
+        success:false,
+        error:true,
+        message: error.message || error
+    }) 
+   }
 }
