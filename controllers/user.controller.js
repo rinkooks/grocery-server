@@ -73,6 +73,68 @@ export async function registerUserController(request, response) {
    }
 }
 
+
+export async function registerAdminController(request, response) {
+    try {
+        const { name, email, password } = request.body;
+        if (!name || !email || !password) {
+            return response.status(400).json({
+                message: "Provide name, email and password",
+                error: true,
+                success: false
+            });
+        }
+        const normalizedEmail = email.toLowerCase().trim();
+        const existUser = await UserModel.findOne({
+            email: normalizedEmail
+        });
+        if (existUser) {
+            return response.status(409).json({
+                message: "User already registered with this email",
+                error: true,
+                success: false
+            });
+        }
+
+        const verifyCode = Math.floor(
+            100000 + Math.random() * 900000
+        ).toString();
+
+        const salt = await bcryptjs.genSalt(10);
+        const hashPassword = await bcryptjs.hash(password, salt);
+
+        const user = new UserModel({
+            name: name.trim(),
+            email: normalizedEmail,
+            password: hashPassword,
+            role: "ADMIN",
+            otp: verifyCode,
+            otpExpires: Date.now() + 600000
+        });
+        await user.save();
+        await sendEmailFun({
+            sendTo: user.email,
+            subject: "Verify Admin Email",
+            text: `Your verification code is ${verifyCode}`,
+            html: verificationEmail(name, verifyCode)
+        });
+        return response.status(201).json({
+            success: true,
+            error: false,
+            message: "Admin registered successfully! Please verify your email"
+        });
+
+    } catch (error) {
+        console.error("Admin Registration Error:", error);
+
+        return response.status(500).json({
+            success: false,
+            error: true,
+            message: error.message || "Internal server error"
+        });
+    }
+}
+
 export async function verifyEmailController(request, response) {
     try {
       const {email, otp } = request.body;      
@@ -488,3 +550,116 @@ export async function authWithGoogle(request, response) {
     }) 
    }
 }
+
+
+
+export async function loginAdminController(request, response) {
+  try {
+    const { email, password } = request.body;
+
+    // Validate required fields
+    if (!email || !password) {
+      return response.status(400).json({
+        message: "Please provide email and password",
+        error: true,
+        success: false
+      });
+    }
+
+    // Find Admin by email
+    const user = await UserModel.findOne({
+      email: email.toLowerCase().trim()
+    });
+
+    if (!user) {
+      return response.status(404).json({
+        message: "Admin not found",
+        error: true,
+        success: false
+      });
+    }
+
+    // Check Admin role
+    if (user.role !== "ADMIN") {
+      return response.status(403).json({
+        message: "Access denied. Admin only.",
+        error: true,
+        success: false
+      });
+    }
+
+    // Check account status
+    if (user.status !== "Active") {
+      return response.status(403).json({
+        message: "Your account is inactive. Contact Admin.",
+        error: true,
+        success: false
+      });
+    }
+
+    // Check email verification
+    if (user.verify_Email !== true) {
+      return response.status(403).json({
+        message: "Please verify your email first.",
+        error: true,
+        success: false
+      });
+    }
+
+    // Compare password
+    const checkPassword = await bcryptjs.compare(
+      password,
+      user.password
+    );
+
+    if (!checkPassword) {
+      return response.status(400).json({
+        message: "Invalid email or password",
+        error: true,
+        success: false
+      });
+    }
+
+    // Generate tokens
+    const accessToken = await generateAccessToken(user._id);
+    const refreshToken = await generateRefreshToken(user._id);
+
+    // Update last login date
+    await UserModel.findByIdAndUpdate(user._id, {
+      last_login_date: new Date()
+    });
+
+    // Cookie settings
+    const cookiesOption = {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "None" : "Lax"
+    };
+
+    response.cookie("accessToken", accessToken, cookiesOption);
+    response.cookie("refreshToken", refreshToken, cookiesOption);
+
+    return response.status(200).json({
+      message: "Admin Login Successfully",
+      error: false,
+      success: true,
+      data: {
+        accessToken,
+        refreshToken,
+        userEmail: user.email,
+        userName: user.name,
+        role: user.role
+      }
+    });
+
+  } catch (error) {
+    console.error("Admin Login Error:", error);
+
+    return response.status(500).json({
+      message: error.message || "Internal server error",
+      error: true,
+      success: false
+    });
+  }
+}
+

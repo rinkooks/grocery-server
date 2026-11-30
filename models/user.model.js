@@ -70,7 +70,7 @@ const userSchema = mongoose.Schema({
       type:Boolean,
       default:false  
     }
-},{ timetamps: true}
+},{ timestamps: true}
 )
 
 const UserModel = mongoose.model("User", userSchema)

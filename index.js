@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import connectDb from './config/connectDb.js';
 
 import userRouter from './routes/user.route.js';
+import homeSliderRouter from './routes/homeSlider.route.js';
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.get("/", (request, response) => {
 });
 
 app.use('/api/user', userRouter);
+app.use('/api/homeSlider', homeSliderRouter);
 
 connectDb().then(() => {
     app.listen(process.env.PORT, () => {
