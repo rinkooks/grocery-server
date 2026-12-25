@@ -2,7 +2,7 @@ import {Router} from 'express';
 import auth from '../middlewares/auth.js';
 import adminAuth from "../middlewares/adminAuth.js";
 import upload from "../middlewares/multer.js";
-import { createProduct, deleteMultipleProducts, deleteProduct, filters, getAllFeaturedProducts, getAllProducts, getAllProductsByCatName, getAllProductsByPrice, getAllProductsByRating, getAllProductsCount, getProduct, removeImageFromCloudinary, searchProductController, sortBy, updateProduct, uploadImages } from '../controllers/product.controller.js';
+import { createProduct, deleteMultipleProducts, deleteProduct, filters, getAllFeaturedProducts, getAllProducts, getAllProductsByCatId, getAllProductsByCatName, getAllProductsByPrice, getAllProductsByRating, getAllProductsCount, getProduct, removeImageFromCloudinary, searchProductController, sortBy, updateProduct, uploadImages } from '../controllers/product.controller.js';
 
 const productRouter = Router();
 
@@ -15,10 +15,10 @@ productRouter.get('/getAllProductsByPrice', auth, adminAuth, getAllProductsByPri
 productRouter.get('/getAllProductsByRating', auth, adminAuth, getAllProductsByRating);
 productRouter.get('/getAllProductsCount', auth, adminAuth, getAllProductsCount);
 productRouter.get('/getAllFeaturedProducts', auth, adminAuth, getAllFeaturedProducts);
+productRouter.delete('/deleteImage', auth, adminAuth, removeImageFromCloudinary);
 productRouter.delete('/deleteMultiple', auth, adminAuth, deleteMultipleProducts);
 productRouter.delete('/:id', auth, adminAuth, deleteProduct);
 productRouter.get('/:id', getProduct);
-productRouter.delete('/deleteImage', auth, adminAuth, removeImageFromCloudinary);
 productRouter.put('/updateProduct/:id', auth, adminAuth, updateProduct);
 
 

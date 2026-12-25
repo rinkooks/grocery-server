@@ -175,10 +175,64 @@ export async function getAllProductsByCatName(request, response) {
    } 
 }
 
+
+// Get all products by Category ID
+
+export async function getAllProductsByCatId(request, response) {
+  try {
+    const { id } = request.params;
+    // Validate category ID
+    if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {
+      return response.status(400).json({
+        error: true,
+        success: false,
+        message: "Invalid Category ID"
+      });
+    }
+    // Pagination
+    const page = Math.max(parseInt(request.query.page) || 1, 1);
+    const limit = Math.max(parseInt(request.query.limit) || 50, 1);
+    const skip = (page - 1) * limit;
+    // Find total products of selected category
+    const total = await ProductModel.countDocuments({
+      catId: id
+    });
+
+    // Get category products
+    const products = await ProductModel.find({
+      catId: id
+    })
+      .populate("category")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    return response.status(200).json({
+      error: false,
+      success: true,
+      products: products,
+      total: total,
+      page: page,
+      totalPages: Math.ceil(total / limit),
+      totalCount: total
+    });
+
+  } catch (error) {
+    return response.status(500).json({
+      error: true,
+      success: false,
+      message: error.message
+    });
+  }
+}
+
 // get products by price
 
 export async function getAllProductsByPrice(request, response) {
    let productList = [];
+   const page = Math.max(parseInt(request.query.page) || 1, 1);
+   const limit = Math.max(parseInt(request.query.limit) || 50, 1);
+   const total = await ProductModel.countDocuments();
    
    if(request.query.catId !=="" && request.query.catId !== undefined){
       const productListArr = await ProductModel.find({
@@ -200,7 +254,7 @@ export async function getAllProductsByPrice(request, response) {
       success:true,
       products:filterProducts,
       totalPages:0,
-      page:0
+      page: page,
    })
 }
 
@@ -436,11 +490,17 @@ export async function getProduct(request, response) {
 export async function removeImageFromCloudinary(request, response) {
   try {
     const imgUrl = request.query.img;
+    if (!imgUrl) {
+      return response.status(400).json({
+        error: true,
+        message: "Image URL is required"
+      });
+    }
     const imageName = imgUrl.split("/").pop().split(".")[0];
     const res = await cloudinary.uploader.destroy(imageName);
     return response.status(200).json(res);
-
   } catch (error) {
+    console.log("Delete Image Error:", error);
     return response.status(500).json({
       error: true,
       message: error.message
